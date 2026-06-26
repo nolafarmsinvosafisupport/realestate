@@ -1,0 +1,202 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  admin
+  transaction_coordinator
+  lead_generation
+}
+
+enum ClientType {
+  contractor
+  seller
+  buyer
+  lead
+}
+
+enum HeatStatus {
+  hot
+  warm
+  cold
+  active
+}
+
+enum ScheduleStatus {
+  upcoming
+  done
+  cancelled
+}
+
+enum DocType {
+  estimate
+  contract
+  change_order
+  invoice
+  listing
+  offer
+  addendum
+  plans
+  insurance
+  permit
+  other
+}
+
+model User {
+  id        String    @id // Clerk user ID
+  email     String    @unique
+  name      String
+  role      Role      @default(lead_generation)
+  createdAt DateTime  @default(now())
+  lastLogin DateTime?
+
+  @@map("users")
+}
+
+model Client {
+  id           String     @id @default(uuid())
+  createdBy    String
+  name         String
+  phone        String?
+  address      String?
+  type         ClientType
+  heat         HeatStatus @default(warm)
+  firstContact String?
+  lastContact  String?
+  notes        String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  financials      Financials?
+  tasks           Task[]
+  timelineEntries TimelineEntry[]
+  scheduleEntries ScheduleEntry[]
+  documents       Document[]
+  assignments     ClientAssignment[]
+  activityLogs    ActivityLog[]
+
+  @@map("clients")
+}
+
+model ClientAssignment {
+  clientId   String
+  userId     String
+  assignedBy String
+  assignedAt DateTime @default(now())
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@id([clientId, userId])
+  @@map("client_assignments")
+}
+
+model Financials {
+  id            String   @id @default(uuid())
+  clientId      String   @unique
+  label         String?
+  revenue       Float    @default(0)
+  laborCost     Float    @default(0)
+  materialsCost Float    @default(0)
+  profit        Float    @default(0)
+  extraItems    Json?
+  otherCosts    Json?
+  budgetMin     Float?
+  budgetMax     Float?
+  commPct       Float?
+  kickbackPct   Float?
+  listPrice     Float?
+  listingCosts  Json?
+  notes         String?
+  updatedAt     DateTime @updatedAt
+  updatedBy     String?
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@map("financials")
+}
+
+model Task {
+  id          String    @id @default(uuid())
+  clientId    String
+  text        String
+  done        Boolean   @default(false)
+  urgent      Boolean   @default(false)
+  label       String?
+  labelColor  String?
+  labelBg     String?
+  position    Int       @default(0)
+  createdAt   DateTime  @default(now())
+  createdBy   String
+  completedAt DateTime?
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@map("tasks")
+}
+
+model TimelineEntry {
+  id        String   @id @default(uuid())
+  clientId  String
+  dateLabel String
+  eventText String
+  createdAt DateTime @default(now())
+  createdBy String
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@map("timeline_entries")
+}
+
+model ScheduleEntry {
+  id        String         @id @default(uuid())
+  clientId  String
+  dateLabel String
+  label     String
+  status    ScheduleStatus @default(upcoming)
+  position  Int            @default(0)
+  createdAt DateTime       @default(now())
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@map("schedule_entries")
+}
+
+model Document {
+  id        String   @id @default(uuid())
+  clientId  String
+  name      String
+  type      DocType  @default(other)
+  dateLabel String?
+  notes     String?
+  fileUrl   String?
+  fileName  String?
+  fileSize  Int?
+  createdAt DateTime @default(now())
+  createdBy String
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@map("documents")
+}
+
+model ActivityLog {
+  id         String   @id @default(uuid())
+  userId     String
+  userName   String
+  clientId   String?
+  action     String
+  entityType String
+  entityId   String?
+  changes    Json?
+  createdAt  DateTime @default(now())
+  ipAddress  String?
+
+  client Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  @@map("activity_log")
+}
